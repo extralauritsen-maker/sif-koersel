@@ -195,7 +195,7 @@
 // Tom = demo-tilstand (virker straks, gemmer kun i browseren).
 // Indsæt web-app-URL'en fra Apps Script for at tale med et rigtigt testregneark.
 // ============================================================
-const API_URL = "https://script.google.com/macros/s/AKfycbzpP3PEVavq469U7ZxOfX6yCFzVzt5Luhmsp4_4TtwPAJ4AVcYLHr2TOwY1eS9lRYQJ/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbyihPIcjj47mYRRUMrOM_El9cK1cxzZHfXesyi_Ohvszfqf7zqgwjw7FbFQUS78CtC4/exec";
 const EDIT_WEEKS_AHEAD = 20;      // man kan rette op til 20 uger frem (og ikke tilbage i tiden)
 const DEMO = !API_URL;
 const DEFAULT_DRIVERS = ["Eddie","August","Stina","Sidse","Rune","Kristian","Andre"];
@@ -349,9 +349,6 @@ function demoLoad(){
 }
 function demoStore(list){ try{ localStorage.setItem(DEMO_KEY, JSON.stringify(list)); }catch(e){} }
 
-function getCode(){ try{ return localStorage.getItem("sif_code") || ""; }catch(e){ return ""; } }
-function setCode(c){ try{ if(c) localStorage.setItem("sif_code", c); else localStorage.removeItem("sif_code"); }catch(e){} }
-
 const backend = DEMO ? {
   async read(){ return { plan: DEMO_PLAN, exc: demoLoad(), drivers: DEFAULT_DRIVERS }; },
   async save(body){
@@ -380,7 +377,7 @@ const backend = DEMO ? {
 let state = { plan:[], exc:[], drivers:DEFAULT_DRIVERS };
 let offset = 0;
 let openKey = null;
-let formState = null, formInitial = null, pendingCode = "";
+let formState = null, formInitial = null;
 
 const keyOf = it => it.base + "|" + it.period;
 
@@ -421,7 +418,6 @@ const isDirty = () => !!formState && (formState.koerer !== formInitial.koerer ||
 function editorHtml(it, week){
   if(!formState){ formState = formInit(it); formInitial = Object.assign({}, formState); }
   const names = driverNames(it);
-  const needCode = !DEMO && !getCode();
   const tidHint = it.tidRettet ? "fast: " + escapeHtml(it.fastTid)
                 : (/^\d{2}:\d{2}$/.test(it.fastTid) ? "som fast tid" : "fast: " + escapeHtml(it.fastTid) + " – vælg et tidspunkt for at ændre");
   const dayInfo = (it.exDay && !it.exP)
@@ -434,7 +430,6 @@ function editorHtml(it, week){
     }</select></label>
     <label class="f"><span>Tid</span><input id="f-t" type="time" value="${escapeHtml(formState.tid)}"><em>${tidHint}</em></label>
     <label class="f"><span>Note</span><input id="f-n" type="text" maxlength="80" placeholder="Valgfri kommentar" value="${escapeHtml(formState.note)}"></label>
-    ${needCode ? `<label class="f"><span>Kode</span><input id="f-c" type="password" autocomplete="off" placeholder="Aftalt kode" value="${escapeHtml(pendingCode)}"></label>` : ""}
     <div class="acts">
       <button class="primary" data-act="save" ${isDirty() ? "" : "disabled"}>Gem</button>
       ${it.exP ? `<button class="reset" data-act="reset">Nulstil til fast</button>` : ""}
@@ -531,28 +526,18 @@ async function onSave(isReset){
   const out = isReset ? { remove:true } : buildSave(formState, it);
   if(out.remove && !it.exP){ closeEditor(); return; }
 
-  let code = "";
-  if(!DEMO){
-    const el = document.getElementById("f-c");
-    code = getCode() || (el ? el.value.trim() : pendingCode);
-    pendingCode = code;
-    if(!code){ toast("Skriv koden først", true); return; }
-  }
-
   const prev = state.exc.slice(), prevKey = openKey;
-  const body = out.remove ? Object.assign({ action:"reset", code }, keyObj)
-                          : Object.assign({ action:"save", code, koerer:out.koerer, tid:out.tid, note:out.note }, keyObj);
+  const body = out.remove ? Object.assign({ action:"reset" }, keyObj)
+                          : Object.assign({ action:"save", koerer:out.koerer, tid:out.tid, note:out.note }, keyObj);
   state.exc = out.remove ? removeExc(state.exc, keyObj) : upsertExc(state.exc, Object.assign({}, keyObj, { koerer:out.koerer, tid:out.tid, note:out.note }));
   openKey = null; render(); toast("Gemmer …");
   try{
     const res = await backend.save(body);
-    if(!DEMO){ setCode(code); pendingCode = ""; }
     if(res && res.exc) state.exc = res.exc;
     if(!openKey){ formState = null; formInitial = null; }   // rør ikke en formular, brugeren har åbnet i mellemtiden
     render(); toast("Gemt ✓");
   }catch(e){
     state.exc = prev;
-    if(/kode/i.test(e.message)){ setCode(""); }
     if(!openKey) openKey = prevKey;
     render();
     toast(e.message || "Kunne ikke gemme – prøv igen", true);
@@ -585,7 +570,6 @@ function syncForm(e){
   if(id === "f-k") formState.koerer = e.target.value;
   if(id === "f-t") formState.tid = e.target.value;
   if(id === "f-n") formState.note = e.target.value;
-  if(id === "f-c") pendingCode = e.target.value;
   const btn = boardEl.querySelector('[data-act="save"]');
   if(btn) btn.disabled = !isDirty();
 }
