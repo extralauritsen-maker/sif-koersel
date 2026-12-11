@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SIF test">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#12161d">
+<title>SIF kørsel – redigering (TEST)</title>
+
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#12161d; --panel:#1b212b; --panel-2:#212836; --line:#2a323f;
+    --text:#eef1f5; --muted:#8a93a3; --amber:#ffb000; --amber-dim:#4d3a12;
+    --ok:#37c26a; --red:#f0a0a0;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    background:radial-gradient(1200px 600px at 50% -10%, #1a2029 0%, var(--bg) 55%);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+    min-height:100dvh;
+    padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(80px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .wrap{ width:100%; max-width:460px; }
+
+  .topbar{ display:flex; align-items:center; gap:10px; margin:0 0 14px; }
+  h1{
+    font-family:ui-monospace,"SF Mono",Menlo,monospace; font-weight:700;
+    font-size:clamp(20px,6vw,26px); letter-spacing:.01em; margin:0; flex:1; min-width:0;
+    display:flex; align-items:center; gap:10px;
+  }
+  h1 .dot{ width:8px; height:8px; border-radius:50%; background:var(--amber); box-shadow:0 0 8px var(--amber); flex-shrink:0; }
+  .proto{
+    font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--amber);
+    border:1px solid var(--amber); padding:3px 6px; border-radius:5px; font-weight:600; flex-shrink:0;
+  }
+
+  .weekbar{
+    display:flex; align-items:center; gap:10px;
+    background:linear-gradient(180deg,var(--panel-2),var(--panel));
+    border:1px solid var(--line); border-radius:14px; padding:10px 12px;
+  }
+  .weekbar > button{
+    background:none; border:1px solid var(--line); color:var(--text);
+    width:38px; height:38px; border-radius:10px; font-size:18px; line-height:1; flex-shrink:0;
+  }
+  .weekbar > button:active{ background:var(--panel-2); }
+  .weekinfo{ flex:1; text-align:center; min-width:0; }
+  .weeknum{ font-family:ui-monospace,"SF Mono",Menlo,monospace; font-weight:700; font-size:clamp(15px,4.2vw,17px); }
+  .weeksub{ font-size:11px; color:var(--muted); margin-top:2px; }
+  .weeksub .tag{ color:var(--amber); }
+  .jump{
+    display:block; width:100%; text-align:center; background:none; border:none;
+    color:var(--muted); font:inherit; font-size:11px; padding:7px 0 18px;
+    text-decoration:underline; text-underline-offset:3px;
+  }
+  .jump[hidden]{ display:none; }
+  .spacer{ height:14px; }
+  .spacer[hidden]{ display:none; }
+
+  .board{ background:var(--panel); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  .row{
+    display:grid; grid-template-columns:minmax(52px,60px) 1fr auto 12px; gap:10px; align-items:center;
+    padding:12px 14px; border-bottom:1px solid var(--line); cursor:pointer;
+  }
+  .row:last-child{ border-bottom:none; }
+  .row.locked{ cursor:default; }
+  .row.today{ background:linear-gradient(90deg,var(--amber-dim),transparent 60%); box-shadow:inset 3px 0 0 var(--amber); }
+  .row.open{ background:var(--panel-2); }
+  .time{
+    font-family:ui-monospace,"SF Mono",Menlo,monospace; font-weight:700;
+    font-size:clamp(12px,3.3vw,14px); line-height:1.25; color:var(--text); white-space:normal;
+  }
+  .time.changed{ color:var(--amber); }
+  .time s{ display:block; font-size:10px; font-weight:400; color:var(--muted); text-decoration:line-through; }
+  .meta{ min-width:0; }
+  .day{ font-size:clamp(13px,3.4vw,14.5px); font-weight:600; color:var(--text); }
+  .task{ font-size:clamp(11.5px,3.1vw,12.5px); color:var(--muted); margin-top:2px; overflow-wrap:break-word; }
+  .note{ font-size:11px; color:var(--muted); font-style:italic; margin-top:3px; }
+  .driver{ display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+  .chip{ font-size:clamp(11.5px,3.2vw,13px); font-weight:700; padding:4px 10px; border-radius:999px; white-space:nowrap; }
+  .swapped{
+    font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:9.5px; letter-spacing:.06em;
+    color:var(--amber); text-transform:uppercase;
+  }
+  .chev{ color:var(--muted); font-size:11px; text-align:center; }
+
+  /* editor */
+  .edit{
+    padding:13px 14px 15px; background:var(--panel-2); border-bottom:1px solid var(--line);
+    display:flex; flex-direction:column; gap:12px;
+  }
+  .edit .scope{ font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); line-height:1.4; }
+  .edit .info{ font-size:11px; color:var(--muted); line-height:1.45; }
+  .f{ display:flex; align-items:center; gap:10px; }
+  .f > span{ width:44px; font-size:11px; color:var(--muted); flex-shrink:0; }
+  .f select,.f input{
+    flex:1; min-width:0; background:var(--panel); border:1px solid var(--line); color:var(--text);
+    border-radius:10px; padding:10px; font:inherit; font-size:16px;   /* 16px: iOS zoomer ikke ind ved fokus */
+  }
+  .f input[type=time]{ flex:0 0 128px; }
+  .f em{ font-size:10.5px; color:var(--muted); font-style:normal; line-height:1.3; }
+  .acts{ display:flex; gap:8px; }
+  .acts button{
+    flex:1; border-radius:10px; padding:11px 8px; font:inherit; font-size:13px; font-weight:600;
+    border:1px solid var(--line); background:var(--panel); color:var(--muted);
+  }
+  .acts .primary{ background:var(--amber); color:#12161d; border-color:var(--amber); flex:1.5; }
+  .acts .primary:disabled{ opacity:.35; }
+  .acts .reset{ color:var(--amber); }
+
+  .foot{
+    margin-top:14px; display:flex; justify-content:space-between; align-items:center;
+    font-size:11px; color:var(--muted); font-family:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  .foot button{
+    background:none; border:1px solid var(--line); color:var(--muted); font-family:inherit;
+    font-size:11px; padding:6px 10px; border-radius:8px;
+  }
+  .foot button:active{ background:var(--panel-2); }
+
+  .demo{
+    margin-top:16px; padding:11px 13px; font-size:11px; line-height:1.55; color:var(--muted);
+    background:var(--panel); border:1px solid var(--amber); border-radius:11px;
+  }
+  .demo b{ color:var(--amber); }
+  .demo button{
+    background:none; border:none; color:var(--muted); font:inherit; font-size:11px; padding:0;
+    text-decoration:underline; text-underline-offset:3px;
+  }
+
+  .empty,.err{ text-align:center; color:var(--muted); padding:40px 20px; font-size:14px; line-height:1.5; }
+  .err b{ color:var(--text); }
+  .err code{
+    display:block; margin-top:10px; background:var(--panel-2); padding:10px; border-radius:8px;
+    font-size:11px; text-align:left; color:var(--muted); word-break:break-all;
+  }
+
+  .toast{
+    position:fixed; left:50%; bottom:max(22px,env(safe-area-inset-bottom)); transform:translateX(-50%);
+    background:var(--panel-2); border:1px solid var(--line); color:var(--text);
+    padding:10px 16px; border-radius:999px; font-size:12.5px; box-shadow:0 6px 18px rgba(0,0,0,.45);
+    opacity:0; pointer-events:none; transition:opacity .2s; max-width:90vw; text-align:center; z-index:10;
+  }
+  .toast.show{ opacity:1; }
+  .toast.err{ border-color:var(--red); color:var(--red); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1><span class="dot"></span>SIF kørsel</h1>
+    <span class="proto">Test · redigering</span>
+  </div>
+
+  <div class="weekbar">
+    <button id="prev" aria-label="Forrige uge">&lsaquo;</button>
+    <div class="weekinfo">
+      <div class="weeknum" id="weeknum">–</div>
+      <div class="weeksub" id="weeksub">Henter …</div>
+    </div>
+    <button id="next" aria-label="Næste uge">&rsaquo;</button>
+  </div>
+  <button class="jump" id="jump" hidden>Hop til denne uge</button>
+  <div class="spacer" id="spacer"></div>
+
+  <div id="board" class="board" style="display:none;"></div>
+  <div id="empty" class="empty" style="display:none;">Ingen kørsler fundet.</div>
+  <div id="err" class="err" style="display:none;"></div>
+
+  <div class="foot">
+    <span id="updated">–</span>
+    <button id="refresh">Opdatér</button>
+  </div>
+
+  <div class="demo" id="demoNote" style="display:none;">
+    <b>Demo-tilstand.</b> Tryk på en linje for at rette den. Dine ændringer gemmes kun i denne browser
+    og rører hverken regneark eller den kørende app.
+    <button id="demoReset">Nulstil demo</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// KONFIGURATION
+// Tom = demo-tilstand (virker straks, gemmer kun i browseren).
+// Indsæt web-app-URL'en fra Apps Script for at tale med et rigtigt testregneark.
+// ============================================================
+const API_URL = "https://script.google.com/macros/s/AKfycbzpP3PEVavq469U7ZxOfX6yCFzVzt5Luhmsp4_4TtwPAJ4AVcYLHr2TOwY1eS9lRYQJ/exec";
+const EDIT_WEEKS_AHEAD = 20;      // man kan rette op til 20 uger frem (og ikke tilbage i tiden)
+const DEMO = !API_URL;
+const DEFAULT_DRIVERS = ["Eddie","August","Stina","Sidse","Rune","Kristian","Andre"];
+
+const DRIVER_COLORS = {
+  "Eddie":    { bg:"#1c3a52", fg:"#8ec9f2" },
+  "August":   { bg:"#4a2c19", fg:"#f2b28e" },
+  "Stina":    { bg:"#233a24", fg:"#9edb9f" },
+  "Sidse":    { bg:"#4a4319", fg:"#f2df8e" },
+  "Rune":     { bg:"#33263f", fg:"#cfa8f2" },
+  "Kristian": { bg:"#33363d", fg:"#c7ccd6" },
+};
+
+// ---- PURE LOGIC START (kan testes uden browser) ----
+function baseDay(label){ return label.replace(/\s*\(.*\)\s*$/, "").trim(); }
+function parityOf(label){
+  if(/\(ulige uge\)/i.test(label)) return "ulige";
+  if(/\(lige uge\)/i.test(label)) return "lige";
+  return null;
+}
+// "7:35" / "07:35:00" -> "07:35". Alt andet (fx "14:45 / 15:30") lades uændret.
+function normTime(t){
+  t = (t||"").trim();
+  const m = t.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  return m ? m[1].padStart(2,"0") + ":" + m[2] : t;
+}
+function periodOf(t){
+  const h = parseInt(t, 10);
+  return (isNaN(h) || h < 12) ? "Morgen" : "Eftermiddag/aften";
+}
+function normPeriod(p){
+  p = (p||"").trim().toLowerCase();
+  if(p.startsWith("morgen")) return "Morgen";
+  if(p.startsWith("eftermiddag") || p.startsWith("aften")) return "Eftermiddag/aften";
+  return "";   // tom eller "Hele dagen"
+}
+// list: [{uge, dag, periode, koerer, tid, note}]
+//   byPeriod["Mandag|Morgen"] = én bestemt afgang (kan have nyt tidspunkt)
+//   byDay["Mandag"]           = hele dagen (tidspunkt ignoreres)
+function exceptionsFromList(list, week){
+  const byPeriod = {}, byDay = {};
+  (list || []).forEach(e => {
+    if(!e || !e.dag || +e.uge !== week) return;
+    const period = normPeriod(e.periode);
+    const entry = {
+      koerer: (e.koerer||"").trim(),
+      tid:    period ? normTime(e.tid) : "",
+      note:   (e.note||"").trim(),
+    };
+    if(period) byPeriod[e.dag + "|" + period] = entry; else byDay[e.dag] = entry;
+  });
+  return { byPeriod, byDay };
+}
+// p: { dag, tid (fast), opgave, fast, alt, standing }
+function resolveItem(p, parity, exc){
+  const base = baseDay(p.dag);
+  const fixedDriver = (p.alt && parity === "ulige") ? p.alt : p.fast;
+  const period = periodOf(p.tid);
+  const exP = exc.byPeriod[base + "|" + period] || null;
+  const exDay = exc.byDay[base] || null;
+  const ex = exP || exDay;
+  const koerer = (ex && ex.koerer) ? ex.koerer : fixedDriver;
+  const byttet = !!(ex && ex.koerer) && ex.koerer.toLowerCase() !== fixedDriver.toLowerCase();
+  const tid = (exP && exP.tid) ? exP.tid : p.tid;
+  const note = (ex && ex.note) ? ex.note : (byttet ? "" : p.standing);
+  return { dag:p.dag, base, period, opgave:p.opgave, tid, fastTid:p.tid, tidRettet: tid !== p.tid,
+           koerer, fast:fixedDriver, byttet, note, exP, exDay, ex };
+}
+// Hvad skal der stå i Undtagelser, når formularen gemmes?
+// form: {koerer, tid, note}.  Tomt felt = "behold det faste".
+function buildSave(form, item){
+  const chosen = (form.koerer||"").trim();
+  const t = normTime(form.tid);
+  const note = (form.note||"").trim().slice(0, 120);
+  const driverChanged = !!chosen && chosen.toLowerCase() !== item.fast.toLowerCase();
+  const dayHasDriver = !!(item.exDay && item.exDay.koerer);
+  let koerer = driverChanged ? chosen : ((dayHasDriver && chosen) ? chosen : "");
+  const tid = (t && t !== item.fastTid) ? t : "";
+  // Findes der en hele-dagen-ændring, skal en "tilbage til fast" skrives eksplicit,
+  // ellers ville hele-dagen-ændringen ramme turen igen.
+  if(!koerer && !tid && !note && item.exDay) koerer = item.fast;
+  return { koerer, tid, note, remove: !koerer && !tid && !note };
+}
+function sameSlot(a, b){
+  return +a.uge === +b.uge && a.dag === b.dag && normPeriod(a.periode) === normPeriod(b.periode);
+}
+function upsertExc(list, row){ return list.filter(e => !sameSlot(e, row)).concat([row]); }
+function removeExc(list, key){ return list.filter(e => !sameSlot(e, key)); }
+function weeksBetween(monA, monB){ return Math.round((monA - monB) / 604800000); }
+function isEditable(diffWeeks, ahead){ return diffWeeks >= 0 && diffWeeks <= ahead; }
+// ---- PURE LOGIC END ----
+
+function isoWeek(date){
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+  return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+function mondayOf(d){
+  const x = new Date(d);
+  x.setDate(x.getDate() - ((x.getDay()+6) % 7));
+  x.setHours(0,0,0,0);
+  return x;
+}
+const fmtDay = d => d.getDate() + "." + (d.getMonth()+1) + ".";
+function todayName(){
+  return ["Søndag","Mandag","Tirsdag","Onsdag","Torsdag","Fredag","Lørdag"][new Date().getDay()];
+}
+function getEffective(off){
+  const o = (off === undefined) ? offset : off;
+  const now = new Date(), dow = now.getDay(), isWeekend = (dow === 6 || dow === 0);
+  const ref = new Date(now);
+  if(isWeekend) ref.setDate(now.getDate() + 7);
+  ref.setDate(ref.getDate() + o*7);
+  const week = isoWeek(ref);
+  return { week, parity: week % 2 === 0 ? "lige" : "ulige", isWeekend, ref };
+}
+function escapeHtml(s){ const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+function formatTime(t){ return t.split("/").map(part => escapeHtml(part.trim())).join("<br>"); }
+
+// ---------------- data (demo eller Apps Script) ----------------
+const DEMO_PLAN = [
+  {dag:"Mandag",  tid:"07:20", opgave:"Kørsel til Ry st. (el. Sølystskolen)",       fast:"August", alt:"Eddie",  standing:""},
+  {dag:"Mandag",  tid:"18:00", opgave:"Afhentning efter træning (efter 17.50)",     fast:"Eddie",  alt:"",       standing:""},
+  {dag:"Tirsdag", tid:"07:20", opgave:"Kørsel til Ry st. (el. Sølystskolen)",       fast:"Eddie",  alt:"August", standing:""},
+  {dag:"Tirsdag", tid:"18:00", opgave:"Afhentning efter træning (efter 17.50)",     fast:"August", alt:"",       standing:""},
+  {dag:"Onsdag",  tid:"07:10", opgave:"Kørsel til morgentræning",                   fast:"Eddie",  alt:"",       standing:""},
+  {dag:"Onsdag",  tid:"14:45 / 15:30", opgave:"Afhentning Sølystskolen (14.30) / Ry st. (15.29)", fast:"Eddie", alt:"", standing:"Stina kan ofte hente ved Ry st."},
+  {dag:"Torsdag (lige uge)",  tid:"07:20", opgave:"Kørsel til Ry st. (el. Sølystskolen)",   fast:"Eddie",  alt:"", standing:""},
+  {dag:"Torsdag (ulige uge)", tid:"07:20", opgave:"Kørsel til Ry st. (el. Sølystskolen)",   fast:"August", alt:"", standing:""},
+  {dag:"Torsdag (lige uge)",  tid:"18:00", opgave:"Afhentning efter træning (efter 17.50)", fast:"Eddie",  alt:"", standing:""},
+  {dag:"Torsdag (ulige uge)", tid:"18:00", opgave:"Afhentning efter træning (efter 17.50)", fast:"August", alt:"", standing:""},
+  {dag:"Fredag",  tid:"07:10", opgave:"Kørsel til morgentræning",                   fast:"August", alt:"",       standing:""},
+  {dag:"Fredag",  tid:"14:45 / 15:30", opgave:"Afhentning Sølystskolen (14.30) / Ry st. (15.29)", fast:"August", alt:"", standing:"Sidse kan ofte hente ved Ry st."},
+];
+const DEMO_KEY = "sif_demo_exc_v1";
+function demoSeed(){
+  const w0 = getEffective(0).week, w1 = getEffective(1).week;
+  return [
+    {uge:w0, dag:"Tirsdag", periode:"Morgen",            koerer:"Stina", tid:"",      note:"Bytter med Sidse"},
+    {uge:w0, dag:"Fredag",  periode:"Eftermiddag/aften", koerer:"",      tid:"15:05", note:""},
+    {uge:w1, dag:"Mandag",  periode:"Morgen",            koerer:"",      tid:"07:35", note:"Kører senere"},
+  ];
+}
+function demoLoad(){
+  try{
+    const raw = localStorage.getItem(DEMO_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  const s = demoSeed(); demoStore(s); return s;
+}
+function demoStore(list){ try{ localStorage.setItem(DEMO_KEY, JSON.stringify(list)); }catch(e){} }
+
+function getCode(){ try{ return localStorage.getItem("sif_code") || ""; }catch(e){ return ""; } }
+function setCode(c){ try{ if(c) localStorage.setItem("sif_code", c); else localStorage.removeItem("sif_code"); }catch(e){} }
+
+const backend = DEMO ? {
+  async read(){ return { plan: DEMO_PLAN, exc: demoLoad(), drivers: DEFAULT_DRIVERS }; },
+  async save(body){
+    const list = demoLoad();
+    const next = body.action === "reset" ? removeExc(list, body) : upsertExc(list, body);
+    demoStore(next);
+    return { ok:true, exc: next };
+  },
+} : {
+  async read(){
+    const r = await fetch(API_URL + "?action=read&t=" + Date.now(), { cache:"no-store" });
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error || "Kunne ikke hente data");
+    return j;
+  },
+  async save(body){
+    // text/plain undgår CORS-preflight mod Apps Script
+    const r = await fetch(API_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error || "Kunne ikke gemme");
+    return j;
+  },
+};
+
+// ---------------- tilstand ----------------
+let state = { plan:[], exc:[], drivers:DEFAULT_DRIVERS };
+let offset = 0;
+let openKey = null;
+let formState = null, formInitial = null, pendingCode = "";
+
+const keyOf = it => it.base + "|" + it.period;
+
+function computeItems(){
+  const eff = getEffective();
+  const mon = mondayOf(eff.ref);
+  const exc = exceptionsFromList(state.exc, eff.week);
+  const editable = isEditable(weeksBetween(mon, mondayOf(new Date())), EDIT_WEEKS_AHEAD);
+  const items = [];
+  state.plan.forEach(p => {
+    const par = parityOf(p.dag);
+    if(par && par !== eff.parity) return;                 // kun den gældende torsdag-variant
+    items.push(resolveItem({
+      dag:p.dag, tid:normTime(p.tid), opgave:p.opgave, fast:p.fast, alt:p.alt || "", standing:p.standing || "",
+    }, eff.parity, exc));
+  });
+  return { eff, mon, items, editable };
+}
+
+function driverNames(it){
+  const out = [], seen = {};
+  [it.fast, it.koerer].concat(state.drivers || []).forEach(n => {
+    if(!n) return; const k = n.toLowerCase();
+    if(!seen[k]){ seen[k] = 1; out.push(n); }
+  });
+  return out;
+}
+function formInit(it){
+  return {
+    koerer: it.koerer,
+    tid: /^\d{2}:\d{2}$/.test(it.tid) ? it.tid : "",
+    note: (it.ex && it.ex.note) || "",
+  };
+}
+const isDirty = () => !!formState && (formState.koerer !== formInitial.koerer ||
+                                     formState.tid !== formInitial.tid || formState.note !== formInitial.note);
+
+function editorHtml(it, week){
+  if(!formState){ formState = formInit(it); formInitial = Object.assign({}, formState); }
+  const names = driverNames(it);
+  const needCode = !DEMO && !getCode();
+  const tidHint = it.tidRettet ? "fast: " + escapeHtml(it.fastTid)
+                : (/^\d{2}:\d{2}$/.test(it.fastTid) ? "som fast tid" : "fast: " + escapeHtml(it.fastTid) + " – vælg et tidspunkt for at ændre");
+  const dayInfo = (it.exDay && !it.exP)
+    ? `<div class="info">Hele ${escapeHtml(it.base.toLowerCase())}en er ændret i regnearket${it.exDay.koerer ? " (kører " + escapeHtml(it.exDay.koerer) + ")" : ""}. Det du gemmer her gælder kun denne tur.</div>` : "";
+  return `<div class="edit" data-for="${escapeHtml(keyOf(it))}">
+    <div class="scope">Uge ${week} · ${escapeHtml(it.base)} ${escapeHtml(it.period.toLowerCase())} · gælder kun denne uge</div>
+    ${dayInfo}
+    <label class="f"><span>Kører</span><select id="f-k">${
+      names.map(n => `<option ${n.toLowerCase() === formState.koerer.toLowerCase() ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")
+    }</select></label>
+    <label class="f"><span>Tid</span><input id="f-t" type="time" value="${escapeHtml(formState.tid)}"><em>${tidHint}</em></label>
+    <label class="f"><span>Note</span><input id="f-n" type="text" maxlength="80" placeholder="Valgfri kommentar" value="${escapeHtml(formState.note)}"></label>
+    ${needCode ? `<label class="f"><span>Kode</span><input id="f-c" type="password" autocomplete="off" placeholder="Aftalt kode" value="${escapeHtml(pendingCode)}"></label>` : ""}
+    <div class="acts">
+      <button class="primary" data-act="save" ${isDirty() ? "" : "disabled"}>Gem</button>
+      ${it.exP ? `<button class="reset" data-act="reset">Nulstil til fast</button>` : ""}
+      <button data-act="close">Luk</button>
+    </div>
+  </div>`;
+}
+
+function render(){
+  const boardEl = document.getElementById("board"), emptyEl = document.getElementById("empty");
+  const { eff, mon, items, editable } = computeItems();
+  const fri = new Date(mon); fri.setDate(fri.getDate() + 4);
+  const isCurrent = (offset === 0);
+
+  document.getElementById("weeknum").textContent = "Uge " + eff.week;
+  document.getElementById("weeksub").innerHTML =
+    (isCurrent ? `<span class="tag">${eff.isWeekend ? "Næste uge" : "Denne uge"}</span> · ` : "") +
+    fmtDay(mon) + "–" + fmtDay(fri) + " · " + eff.parity + " uge" + (editable ? "" : " · kan ikke rettes");
+  const jumpEl = document.getElementById("jump");
+  jumpEl.hidden = isCurrent;
+  document.getElementById("spacer").hidden = !isCurrent;
+  jumpEl.textContent = eff.isWeekend ? "Hop til næste uge" : "Hop til denne uge";
+
+  if(!items.length){ boardEl.style.display = "none"; emptyEl.style.display = "block"; return; }
+  const today = todayName();
+
+  boardEl.innerHTML = items.map(it => {
+    const isToday = isCurrent && !eff.isWeekend && it.base === today;
+    const colors = DRIVER_COLORS[it.koerer] || { bg:"#2a323f", fg:"#eef1f5" };
+    const isOpen = editable && openKey === keyOf(it);
+    return `
+      <div class="row ${isToday ? "today" : ""} ${isOpen ? "open" : ""} ${editable ? "" : "locked"}" role="button" tabindex="0" data-key="${escapeHtml(keyOf(it))}">
+        <div class="time ${it.tidRettet ? "changed" : ""}">${formatTime(it.tid)}${it.tidRettet ? `<s>${formatTime(it.fastTid)}</s>` : ""}</div>
+        <div class="meta">
+          <div class="day">${escapeHtml(it.dag)}</div>
+          <div class="task">${escapeHtml(it.opgave)}</div>
+          ${it.byttet ? `<div class="note">${it.note ? escapeHtml(it.note) + " – " : ""}normalt ${escapeHtml(it.fast)}</div>`
+                      : (it.note ? `<div class="note">${escapeHtml(it.note)}</div>` : "")}
+        </div>
+        <div class="driver">
+          <span class="chip" style="background:${colors.bg}; color:${colors.fg}">${escapeHtml(it.koerer)}</span>
+          ${it.byttet ? `<span class="swapped">🔁 Byttet</span>` : ""}
+        </div>
+        <div class="chev">${editable ? (isOpen ? "▴" : "▾") : ""}</div>
+      </div>${isOpen ? editorHtml(it, eff.week) : ""}`;
+  }).join("");
+  boardEl.style.display = "block";
+  emptyEl.style.display = "none";
+}
+
+// ---------------- hentning ----------------
+async function refresh(auto){
+  if(auto && openKey) return;                 // slå ikke en åben formular i stykker
+  const errEl = document.getElementById("err");
+  try{
+    const d = await backend.read();
+    state.plan = d.plan || [];
+    state.exc = d.exc || [];
+    state.drivers = (d.drivers && d.drivers.length) ? d.drivers : DEFAULT_DRIVERS;
+    errEl.style.display = "none";
+    render();
+    document.getElementById("updated").textContent =
+      "Opdateret " + new Date().toLocaleTimeString("da-DK", {hour:"2-digit", minute:"2-digit"});
+  }catch(e){
+    document.getElementById("board").style.display = "none";
+    errEl.style.display = "block";
+    errEl.innerHTML = `<b>Kunne ikke hente data.</b><br>Tjek at Apps Script er implementeret som web-app med adgang for alle.<code>${escapeHtml(e.message)}</code>`;
+  }
+}
+
+// ---------------- toast ----------------
+let toastTimer = null;
+function toast(msg, isErr){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = "toast"; }, isErr ? 3800 : 1800);
+}
+
+// ---------------- redigering ----------------
+function openEditor(key){
+  const { items, editable } = computeItems();
+  if(!editable){ toast("Uger i fortiden og mere end " + EDIT_WEEKS_AHEAD + " uger frem kan ikke rettes", true); return; }
+  const it = items.find(x => keyOf(x) === key); if(!it) return;
+  openKey = key; formState = formInit(it); formInitial = Object.assign({}, formState);
+  render();
+}
+function closeEditor(){ openKey = null; formState = null; formInitial = null; render(); }
+
+async function onSave(isReset){
+  const { eff, items } = computeItems();
+  const it = items.find(x => keyOf(x) === openKey); if(!it) return;
+  const keyObj = { uge: eff.week, dag: it.base, periode: it.period };
+  const out = isReset ? { remove:true } : buildSave(formState, it);
+  if(out.remove && !it.exP){ closeEditor(); return; }
+
+  let code = "";
+  if(!DEMO){
+    const el = document.getElementById("f-c");
+    code = getCode() || (el ? el.value.trim() : pendingCode);
+    pendingCode = code;
+    if(!code){ toast("Skriv koden først", true); return; }
+  }
+
+  const prev = state.exc.slice(), prevKey = openKey;
+  const body = out.remove ? Object.assign({ action:"reset", code }, keyObj)
+                          : Object.assign({ action:"save", code, koerer:out.koerer, tid:out.tid, note:out.note }, keyObj);
+  state.exc = out.remove ? removeExc(state.exc, keyObj) : upsertExc(state.exc, Object.assign({}, keyObj, { koerer:out.koerer, tid:out.tid, note:out.note }));
+  openKey = null; render(); toast("Gemmer …");
+  try{
+    const res = await backend.save(body);
+    if(!DEMO){ setCode(code); pendingCode = ""; }
+    if(res && res.exc) state.exc = res.exc;
+    if(!openKey){ formState = null; formInitial = null; }   // rør ikke en formular, brugeren har åbnet i mellemtiden
+    render(); toast("Gemt ✓");
+  }catch(e){
+    state.exc = prev;
+    if(/kode/i.test(e.message)){ setCode(""); }
+    if(!openKey) openKey = prevKey;
+    render();
+    toast(e.message || "Kunne ikke gemme – prøv igen", true);
+  }
+}
+
+// ---------------- events ----------------
+const boardEl = document.getElementById("board");
+boardEl.addEventListener("click", e => {
+  const act = e.target.closest("[data-act]");
+  if(act){
+    const a = act.dataset.act;
+    if(a === "save"){ if(!act.disabled) onSave(false); }
+    if(a === "reset") onSave(true);
+    if(a === "close") closeEditor();
+    return;
+  }
+  if(e.target.closest(".edit")) return;
+  const row = e.target.closest(".row"); if(!row) return;
+  if(openKey === row.dataset.key) closeEditor(); else openEditor(row.dataset.key);
+});
+boardEl.addEventListener("keydown", e => {
+  if((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("row")){
+    e.preventDefault(); e.target.click();
+  }
+});
+function syncForm(e){
+  if(!formState) return;
+  const id = e.target.id;
+  if(id === "f-k") formState.koerer = e.target.value;
+  if(id === "f-t") formState.tid = e.target.value;
+  if(id === "f-n") formState.note = e.target.value;
+  if(id === "f-c") pendingCode = e.target.value;
+  const btn = boardEl.querySelector('[data-act="save"]');
+  if(btn) btn.disabled = !isDirty();
+}
+boardEl.addEventListener("input", syncForm);
+boardEl.addEventListener("change", syncForm);
+
+document.getElementById("prev").addEventListener("click", () => { offset--; openKey = null; render(); });
+document.getElementById("next").addEventListener("click", () => { offset++; openKey = null; render(); });
+document.getElementById("jump").addEventListener("click", () => { offset = 0; openKey = null; render(); });
+document.getElementById("refresh").addEventListener("click", () => { openKey = null; refresh(false); });
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") refresh(true); });
+
+if(DEMO){
+  document.getElementById("demoNote").style.display = "block";
+  document.getElementById("demoReset").addEventListener("click", () => {
+    try{ localStorage.removeItem(DEMO_KEY); }catch(e){}
+    openKey = null; refresh(false); toast("Demo nulstillet");
+  });
+}
+
+refresh(false);
+setInterval(() => refresh(true), 5 * 60 * 1000);
+</script>
+</body>
+</html>
