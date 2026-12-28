@@ -1,1 +1,535 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Min uge">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#12161d">
+<title>Min uge – SIF kørsel</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2312161d'/%3E%3Crect x='10' y='10' width='80' height='80' rx='14' fill='none' stroke='%23ffb000' stroke-width='3'/%3E%3Ctext x='50' y='62' font-family='ui-monospace,Menlo,monospace' font-size='34' font-weight='700' fill='%23ffb000' text-anchor='middle'%3ESIF%3C/text%3E%3C/svg%3E">
 
+<style>
+  :root{
+    --bg: #12161d;
+    --panel: #1b212b;
+    --panel-2: #212836;
+    --line: #2a323f;
+    --text: #eef1f5;
+    --muted: #8a93a3;
+    --amber: #ffb000;
+    --amber-dim: #4d3a12;
+    --ok: #37c26a;
+  }
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    background: radial-gradient(1200px 600px at 50% -10%, #1a2029 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    min-height: 100dvh;
+    padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+  .wrap{ width:100%; max-width: 460px; }
+
+  h1{
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-weight: 700;
+    font-size: clamp(20px, 6vw, 26px);
+    letter-spacing: .01em;
+    margin: 0 0 14px 0;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  h1 .dot{ width:8px; height:8px; border-radius:50%; background: var(--amber); box-shadow:0 0 8px var(--amber); flex-shrink:0; }
+
+  .jump{
+    display:block; width:100%; text-align:center; background:none; border:none;
+    color:var(--muted); font:inherit; font-size:11px; padding:7px 0 18px;
+    text-decoration:underline; text-underline-offset:3px;
+  }
+  .jump[hidden]{ display:none; }
+
+  .weekbar{
+    display:flex; align-items:center; gap:10px;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 12px;
+  }
+  .weekbar > button{
+    background:none; border:1px solid var(--line); color:var(--text);
+    width:38px; height:38px; border-radius:10px; font-size:18px; line-height:1; flex-shrink:0;
+  }
+  .weekbar > button:active{ background: var(--panel-2); }
+  .weekinfo{ flex:1; text-align:center; min-width:0; }
+  .weeknum{
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-weight:700; font-size: clamp(15px,4.2vw,17px);
+  }
+  .weeksub{ font-size:11px; color:var(--muted); margin-top:2px; }
+  .weeksub .tag{ color: var(--amber); }
+
+  .board{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .row{
+    display:grid;
+    grid-template-columns: minmax(52px, 60px) 1fr auto;
+    gap: 10px;
+    align-items:center;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .row:last-child{ border-bottom:none; }
+  .row.today{
+    background: linear-gradient(90deg, var(--amber-dim), transparent 60%);
+    box-shadow: inset 3px 0 0 var(--amber);
+  }
+  .time{
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-weight: 700;
+    font-size: clamp(12px, 3.3vw, 14px);
+    line-height: 1.25;
+    color: var(--text);
+    white-space: normal;
+  }
+  .time.changed{ color: var(--amber); }
+  .time s{ display:block; font-size:10px; font-weight:400; color:var(--muted); text-decoration:line-through; }
+  .meta{ min-width:0; }
+  .day{
+    font-size: clamp(13px, 3.4vw, 14.5px);
+    font-weight: 600;
+    color: var(--text);
+  }
+  .task{
+    font-size: clamp(11.5px, 3.1vw, 12.5px);
+    color: var(--muted);
+    margin-top: 2px;
+    overflow-wrap: break-word;
+  }
+  .note{
+    font-size: 11px;
+    color: var(--muted);
+    font-style: italic;
+    margin-top: 3px;
+  }
+  .driver{
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:4px;
+  }
+  .chip{
+    font-size: clamp(11.5px, 3.2vw, 13px);
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .swapped{
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 9.5px;
+    letter-spacing: .06em;
+    color: var(--amber);
+    text-transform: uppercase;
+  }
+
+  .foot{
+    margin-top: 14px;
+    display:flex;
+    justify-content: space-between;
+    align-items:center;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .foot button{
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  .foot button:active{ background: var(--panel-2); }
+
+  .empty, .err{
+    text-align:center;
+    color: var(--muted);
+    padding: 40px 20px;
+    font-size: 14px;
+    line-height:1.5;
+  }
+  .err b{ color: var(--text); }
+  .err code{
+    display:block;
+    margin-top:10px;
+    background: var(--panel-2);
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    text-align:left;
+    color: var(--muted);
+    word-break: break-all;
+  }
+
+  .fab{
+    position: fixed;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--amber);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow: 0 6px 18px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.05);
+    text-decoration:none;
+    transition: transform .15s ease;
+  }
+  .fab:active{ transform: scale(0.92); }
+  .fab svg{ width:22px; height:22px; }
+
+  @media (prefers-reduced-motion: no-preference){
+    .board{ animation: rise .35s ease-out; }
+    @keyframes rise{ from{ opacity:0; transform: translateY(6px);} to{opacity:1; transform:none;} }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1><span class="dot"></span>SIF kørsel</h1>
+
+    <div class="weekbar">
+      <button id="prev" aria-label="Forrige uge">&lsaquo;</button>
+      <div class="weekinfo">
+        <div class="weeknum" id="weeknum">–</div>
+        <div class="weeksub" id="weeksub">Henter …</div>
+      </div>
+      <button id="next" aria-label="Næste uge">&rsaquo;</button>
+    </div>
+    <button class="jump" id="jump" hidden>Hop til denne uge</button>
+    <div id="board" class="board" style="display:none;"></div>
+    <div id="empty" class="empty" style="display:none;">Ingen kørsler fundet.</div>
+    <div id="err" class="err" style="display:none;"></div>
+
+    <div class="foot">
+      <span id="updated">–</span>
+      <button id="refresh">Opdatér</button>
+    </div>
+  </div>
+
+  <a href="https://multigrp-koersel.extralauritsen.workers.dev/redigering.html" style="display:block;text-align:center;margin-top:14px;font-size:11px;color:#8a93a3;">Prøv 2027-versionen (test) →</a>
+  
+  <a id="editFab" class="fab" href="#" target="_blank" rel="noopener" style="display:none" aria-label="Lav en undtagelse i Google Sheets">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#12161d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 20h9"/>
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+    </svg>
+  </a>
+
+<script>
+// ============================================================
+// KONFIGURATION — udfyld disse to fra Google Sheets:
+// Fil → Del → Publicér på nettet → vælg arket "Kørselsplan" → CSV → Udgiv
+// Kopiér linket. PUBLISHED_ID er delen mellem "/d/e/" og "/pub".
+// GID står i URL'en når du har fanebladet "Kørselsplan" åbent i browseren,
+// efter "gid=" (fx ...#gid=123456789).
+// ============================================================
+const PUBLISHED_ID = "2PACX-1vRZqwqN0ldw5Eb9Hviqi8DtkZpSbENZ-9L2LiSe-ZMvuPiUVcnhghlJIveoe-SBxQ";
+const GID = "144890113";
+
+// Til "Rediger"-knappen: den almindelige regneark-ID (IKKE published-ID).
+// Find den i adresselinjen når arket er åbent til redigering:
+// docs.google.com/spreadsheets/d/DENNE-DEL-HER/edit#gid=...
+const SHEET_EDIT_ID = "1i3h8N8exg9sWO293ubtGINr18N7Tqvnc";
+
+// GID for fanebladet "Undtagelser" — knappen sender folk hertil (ikke til
+// Kørselsplan), så de retter det rigtige sted og ikke roder i formler.
+// Find den ved at åbne "Undtagelser"-fanen og kigge efter "gid=" i URL'en.
+const EXCEPTIONS_GID = "474280402";
+// ============================================================
+
+const DRIVER_COLORS = {
+  "Eddie":    { bg:"#1c3a52", fg:"#8ec9f2" },
+  "August":   { bg:"#4a2c19", fg:"#f2b28e" },
+  "Stina":    { bg:"#233a24", fg:"#9edb9f" },
+  "Sidse":    { bg:"#4a4319", fg:"#f2df8e" },
+  "Rune":     { bg:"#33263f", fg:"#cfa8f2" },
+  "Kristian": { bg:"#33363d", fg:"#c7ccd6" },
+};
+const DAY_ORDER = ["Mandag","Tirsdag","Onsdag","Torsdag","Fredag","Lørdag","Søndag"];
+
+let offset = 0;          // 0 = aktuel uge, ±1 = en uge frem/tilbage
+let planRows = null;     // cache af Kørselsplan
+let excRows  = null;     // cache af Undtagelser
+
+function csvUrl(gid){
+  return `https://docs.google.com/spreadsheets/d/e/${PUBLISHED_ID}/pub?gid=${gid}&single=true&output=csv&t=${Date.now()}`;
+}
+
+function parseCSV(text){
+  const rows = []; let row = [], field = "", inQ = false;
+  for(let i=0;i<text.length;i++){
+    const c = text[i];
+    if(inQ){
+      if(c === '"'){ if(text[i+1] === '"'){ field+='"'; i++; } else inQ=false; }
+      else field += c;
+    } else {
+      if(c === '"') inQ = true;
+      else if(c === ',') { row.push(field); field=""; }
+      else if(c === '\n'){ row.push(field); rows.push(row); row=[]; field=""; }
+      else if(c === '\r'){ /* skip */ }
+      else field += c;
+    }
+  }
+  if(field.length || row.length){ row.push(field); rows.push(row); }
+  return rows;
+}
+
+function isoWeek(date){
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+  return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+
+function getEffective(){
+  const now = new Date();
+  const dow = now.getDay(); // 0 Sun .. 6 Sat
+  const isWeekend = (dow === 6 || dow === 0);
+  const ref = new Date(now);
+  if(isWeekend) ref.setDate(now.getDate() + 7);
+  ref.setDate(ref.getDate() + offset*7);          // ugeskifteren
+  const week = isoWeek(ref);
+  return { week, parity: week % 2 === 0 ? "lige" : "ulige", isWeekend, ref };
+}
+function mondayOf(d){
+  const x = new Date(d);
+  x.setDate(x.getDate() - ((x.getDay()+6) % 7));
+  x.setHours(0,0,0,0);
+  return x;
+}
+const fmtDay = d => d.getDate() + "." + (d.getMonth()+1) + ".";
+
+function todayName(){
+  const dow = new Date().getDay(); // 0 Sun..6 Sat
+  const map = ["Søndag","Mandag","Tirsdag","Onsdag","Torsdag","Fredag","Lørdag"];
+  return map[dow];
+}
+
+
+// henter begge faner (plan + undtagelser) og cacher dem
+async function fetchData(force){
+  if(planRows && excRows && !force) return;
+  const jobs = [fetch(csvUrl(GID), {cache:"no-store"}).then(r=>{
+    if(!r.ok) throw new Error("Kørselsplan: HTTP "+r.status);
+    return r.text();
+  })];
+  const hasExc = EXCEPTIONS_GID && !EXCEPTIONS_GID.startsWith("PASTE");
+  if(hasExc){
+    jobs.push(fetch(csvUrl(EXCEPTIONS_GID), {cache:"no-store"}).then(r=> r.ok ? r.text() : ""));
+  }
+  const res = await Promise.all(jobs);
+  planRows = parseCSV(res[0]);
+  excRows  = hasExc && res[1] ? parseCSV(res[1]) : [];
+}
+
+// ---- PURE LOGIC START (kan testes uden browser) ----
+function baseDay(label){
+  return label.replace(/\s*\(.*\)\s*$/, "").trim();
+}
+function parityOf(label){
+  if(/\(ulige uge\)/i.test(label)) return "ulige";
+  if(/\(lige uge\)/i.test(label)) return "lige";
+  return null;
+}
+// "7:35" / "07:35:00" -> "07:35". Alt andet (fx "14:45 / 15:30") lades uændret.
+function normTime(t){
+  t = (t||"").trim();
+  const m = t.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  return m ? m[1].padStart(2,"0") + ":" + m[2] : t;
+}
+function periodOf(t){
+  const h = parseInt(t, 10);
+  return (isNaN(h) || h < 12) ? "Morgen" : "Eftermiddag/aften";
+}
+function normPeriod(p){
+  p = (p||"").trim().toLowerCase();
+  if(p.startsWith("morgen")) return "Morgen";
+  if(p.startsWith("eftermiddag") || p.startsWith("aften")) return "Eftermiddag/aften";
+  return "";   // tom eller "Hele dagen"
+}
+// Undtagelser for en given uge:
+//   byPeriod["Mandag|Morgen"] = én bestemt afgang (kan have nyt tidspunkt)
+//   byDay["Mandag"]           = hele dagen (tidspunkt ignoreres)
+function exceptionsFor(rows, week){
+  const byPeriod = {}, byDay = {};
+  const hIdx = rows.findIndex(r => (r[0]||"").trim() === "Uge-nr.");
+  if(hIdx === -1) return { byPeriod, byDay };
+  for(let i = hIdx+1; i < rows.length; i++){
+    const r = rows[i];
+    const uge = parseInt((r[0]||"").trim(), 10);
+    const dag = (r[1]||"").trim();
+    if(!uge || !dag || uge !== week) continue;
+    const period = normPeriod(r[2]);
+    const entry = {
+      koerer: (r[3]||"").trim(),                       // tom = behold den faste kører
+      tid:    period ? normTime(r[4]) : "",            // tom = behold det faste tidspunkt
+      note:   (r[5]||"").trim(),
+    };
+    if(period) byPeriod[dag+"|"+period] = entry; else byDay[dag] = entry;
+  }
+  return { byPeriod, byDay };
+}
+// p: { dag, tid (fast), opgave, fast, alt, standing }
+function resolveItem(p, parity, exc){
+  const base = baseDay(p.dag);
+  const fixedDriver = (p.alt && parity === "ulige") ? p.alt : p.fast;
+  const exP = exc.byPeriod[base + "|" + periodOf(p.tid)];
+  const ex  = exP || exc.byDay[base];
+  const koerer = (ex && ex.koerer) ? ex.koerer : fixedDriver;
+  // samme kører som i forvejen er ikke et bytte
+  const byttet = !!(ex && ex.koerer) && ex.koerer.toLowerCase() !== fixedDriver.toLowerCase();
+  const tid = (exP && exP.tid) ? exP.tid : p.tid;
+  const note = (ex && ex.note) ? ex.note : (byttet ? "" : p.standing);
+  return { dag:p.dag, base, opgave:p.opgave, tid, fastTid:p.tid, tidRettet: tid !== p.tid,
+           koerer, fast:fixedDriver, byttet, note };
+}
+// ---- PURE LOGIC END ----
+
+async function load(force){
+  const boardEl = document.getElementById("board");
+  const emptyEl = document.getElementById("empty");
+  const errEl = document.getElementById("err");
+  const updatedEl = document.getElementById("updated");
+  const weeknumEl = document.getElementById("weeknum");
+  const weeksubEl = document.getElementById("weeksub");
+
+  if(PUBLISHED_ID.startsWith("PASTE") || GID.startsWith("PASTE")){
+    errEl.style.display = "block";
+    errEl.innerHTML = `<b>Ikke sat op endnu.</b><br>Udfyld PUBLISHED_ID og GID øverst i filen.
+      <code>Fil → Del → Publicér på nettet → vælg "Kørselsplan" → CSV</code>`;
+    return;
+  }
+
+  try{
+    await fetchData(force);
+    const rows = planRows;
+    const eff = getEffective();
+    const exc = exceptionsFor(excRows, eff.week);
+
+    // uge-header
+    const mon = mondayOf(eff.ref), fri = new Date(mon);
+    fri.setDate(fri.getDate()+4);
+    weeknumEl.textContent = "Uge " + eff.week;
+    const isCurrent = (offset === 0);
+    const tag = isCurrent ? `<span class="tag">${eff.isWeekend ? "Næste uge" : "Denne uge"}</span> · ` : "";
+    weeksubEl.innerHTML = tag + fmtDay(mon) + "–" + fmtDay(fri) + " · " + eff.parity + " uge";
+    const jumpEl = document.getElementById("jump");
+    jumpEl.hidden = isCurrent;
+    jumpEl.textContent = eff.isWeekend ? "Hop til næste uge" : "Hop til denne uge";
+
+    const headerIdx = rows.findIndex(r => (r[0] || "").trim() === "Dag");
+    if(headerIdx === -1) throw new Error("Kunne ikke finde tabellen (mangler 'Dag'-header).");
+
+    const today = todayName();
+    const items = [];
+    for(let i = headerIdx + 1; i < rows.length; i++){
+      const r = rows[i];
+      const dag = (r[0] || "").trim();
+      if(!dag) break;
+      if(/^Noter/i.test(dag)) break;
+
+      const p = parityOf(dag);
+      if(p && p !== eff.parity) continue;   // kun den gældende torsdag-variant
+
+      // kolonne I (8) = fast kører (lige uge), N (13) = kører i ulige uger,
+      // M (12) = fast tidspunkt, K (10) = fast bemærkning. Kolonne B/D/E er arkets
+      // egen beregning for den uge arket viser, så dem bruger vi kun som nødløsning.
+      const fast = (r[8] || "").trim() || (r[3] || "").trim();
+      const fixedTid = normTime(r[12] || r[1] || "");
+      const standing = (r.length > 10) ? (r[10]||"").trim() : (r[4]||"").trim();
+
+      items.push(resolveItem({
+        dag, tid: fixedTid, opgave: (r[2]||"").trim(),
+        fast, alt: (r[13]||"").trim(), standing,
+      }, eff.parity, exc));
+    }
+
+    if(items.length === 0){
+      boardEl.style.display = "none";
+      emptyEl.style.display = "block";
+    } else {
+      boardEl.innerHTML = items.map(it => {
+        const isToday = isCurrent && !eff.isWeekend && it.base === today;
+        const colors = DRIVER_COLORS[it.koerer] || { bg:"#2a323f", fg:"#eef1f5" };
+        return `
+          <div class="row ${isToday ? "today" : ""}">
+            <div class="time ${it.tidRettet ? "changed" : ""}">${formatTime(it.tid)}${it.tidRettet ? `<s>${formatTime(it.fastTid)}</s>` : ""}</div>
+            <div class="meta">
+              <div class="day">${escapeHtml(it.dag)}</div>
+              <div class="task">${escapeHtml(it.opgave)}</div>
+              ${it.byttet ? `<div class="note">${it.note ? escapeHtml(it.note) + " – " : ""}normalt ${escapeHtml(it.fast)}</div>`
+                          : (it.note ? `<div class="note">${escapeHtml(it.note)}</div>` : "")}
+            </div>
+            <div class="driver">
+              <span class="chip" style="background:${colors.bg}; color:${colors.fg}">${escapeHtml(it.koerer)}</span>
+              ${it.byttet ? `<span class="swapped">🔁 Byttet</span>` : ""}
+            </div>
+          </div>`;
+      }).join("");
+      boardEl.style.display = "block";
+      emptyEl.style.display = "none";
+    }
+    errEl.style.display = "none";
+    updatedEl.textContent = "Opdateret " + new Date().toLocaleTimeString("da-DK", {hour:"2-digit", minute:"2-digit"});
+  } catch(e){
+    boardEl.style.display = "none";
+    errEl.style.display = "block";
+    errEl.innerHTML = `<b>Kunne ikke hente data.</b><br>Tjek at både "Kørselsplan" og "Undtagelser" er publiceret på nettet som CSV.
+      <code>${escapeHtml(e.message)}</code>`;
+  }
+}
+
+function formatTime(t){
+  return t.split("/").map(part => escapeHtml(part.trim())).join("<br>");
+}
+
+function escapeHtml(s){
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+if(SHEET_EDIT_ID && !SHEET_EDIT_ID.startsWith("PASTE")){
+  const fab = document.getElementById("editFab");
+  const targetGid = (EXCEPTIONS_GID && !EXCEPTIONS_GID.startsWith("PASTE")) ? EXCEPTIONS_GID : GID;
+  fab.href = `https://docs.google.com/spreadsheets/d/${SHEET_EDIT_ID}/edit#gid=${targetGid}`;
+  fab.style.display = "flex";
+}
+
+document.getElementById("prev").addEventListener("click", () => { offset--; load(); });
+document.getElementById("next").addEventListener("click", () => { offset++; load(); });
+document.getElementById("jump").addEventListener("click", () => { offset = 0; load(); });
+
+document.getElementById("refresh").addEventListener("click", () => load(true));
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") load(true); });
+load();
+setInterval(() => load(true), 5 * 60 * 1000);
+</script>
+</body>
+</html>
